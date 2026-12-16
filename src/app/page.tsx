@@ -9,6 +9,7 @@ import { ExpenseForm } from "@/components/ui/expense-form"
 import { ExpenseHistory } from "@/components/ui/expense-history"
 import { CardImport } from "@/components/ui/card-import"
 import { CardBudgetView } from "@/components/ui/card-budget"
+import { CardMovementsView } from "@/components/ui/card-movements"
 import { SettingsView } from "@/components/ui/settings-view"
 import { useExpensesHybrid } from "@/hooks/use-expenses-hybrid"
 import { useAuth } from "@/components/auth-provider"
@@ -473,6 +474,14 @@ export default function ExpenseTrackerApp() {
           <TabsContent value="cards">
             <div className="space-y-4">
               <CardBudgetView
+                user={user}
+                expenses={expenses}
+                availableMonths={availableMonths}
+                isMonthLoaded={isMonthLoaded}
+                loadMonth={loadMonth}
+                loadingMonth={loadingMonth}
+              />
+              <CardMovementsView
                 user={user}
                 expenses={expenses}
                 availableMonths={availableMonths}
