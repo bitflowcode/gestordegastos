@@ -3,6 +3,7 @@
 import { useState, useCallback } from "react"
 import { convertPdfToImageWithDataUrl, isPdfFile } from "@/lib/pdf-utils"
 import { sugerirCategoria } from "@/lib/merchant-category"
+import { supabase } from "@/lib/supabase"
 
 // Importación dinámica de Tesseract para evitar problemas con Turbopack
 const getTesseract = async () => {
@@ -206,6 +207,65 @@ export function useTesseractOCR() {
     }
   }, [])
 
+  // Intenta la extracción con IA (/api/scan-receipt): solo viaja el TEXTO del
+  // OCR, nunca la imagen. Devuelve null si no hay sesión, la ruta no está
+  // configurada o la respuesta no trae importe: entonces se usan las regex.
+  const extractDataWithAI = useCallback(
+    async (text: string, categorias: string[]): Promise<ScannedData | null> => {
+      try {
+        if (!supabase) return null
+        const { data: sessionData } = await supabase.auth.getSession()
+        const token = sessionData?.session?.access_token
+        if (!token) return null
+
+        const res = await fetch("/api/scan-receipt", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ text, categories: categorias }),
+        })
+        if (!res.ok) return null
+
+        const data = await res.json()
+        const amount =
+          typeof data.amount === "number" && data.amount > 0 ? data.amount : undefined
+        // Sin importe, la IA no aporta nada sobre las regex: que lo intenten ellas
+        if (!amount) return null
+
+        let date: Date | undefined
+        if (typeof data.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) {
+          const [y, m, d] = data.date.split("-").map(Number)
+          const parsed = new Date(y, m - 1, d)
+          if (!isNaN(parsed.getTime())) date = parsed
+        }
+
+        const merchant = typeof data.merchant === "string" ? data.merchant : undefined
+        const category = typeof data.category === "string" ? data.category : undefined
+        const note = typeof data.note === "string" ? data.note : undefined
+
+        let confidence = 40 // importe garantizado a estas alturas
+        if (date) confidence += 30
+        if (merchant) confidence += 20
+        if (category) confidence += 10
+
+        return {
+          amount,
+          description: note || merchant || "Gasto escaneado",
+          date,
+          merchant,
+          category: category ?? sugerirCategoria(`${merchant || ""} ${note || ""}`, categorias) ?? undefined,
+          confidence,
+          rawText: text.replace(/\s+/g, " ").trim(),
+        }
+      } catch {
+        return null
+      }
+    },
+    []
+  )
+
   const processImage = useCallback(async (inputFile: File, categorias: string[]): Promise<ScannedData> => {
     setIsProcessing(true)
     setError(null)
@@ -289,10 +349,14 @@ export function useTesseractOCR() {
         }
       )
 
-      setProgress({ status: "Extrayendo datos...", progress: 95 })
+      setProgress({ status: "Interpretando el recibo...", progress: 95 })
 
-      const extractedData = extractDataFromText(result.data.text, categorias)
-      
+      // Primero la IA (mejor con pedidos online, emails y formatos raros);
+      // si no está disponible o no saca importe, las regex de siempre.
+      const extractedData =
+        (await extractDataWithAI(result.data.text, categorias)) ??
+        extractDataFromText(result.data.text, categorias)
+
       // Agregar la data URL al resultado
       extractedData.imageDataUrl = imageDataUrl
       
@@ -306,7 +370,7 @@ export function useTesseractOCR() {
     } finally {
       setIsProcessing(false)
     }
-  }, [extractDataFromText])
+  }, [extractDataFromText, extractDataWithAI])
 
   return {
     processImage,
