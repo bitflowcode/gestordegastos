@@ -38,7 +38,7 @@ export function GmailIntegration({ userId }: GmailIntegrationProps) {
   const [disconnecting, setDisconnecting] = useState(false)
 
   useEffect(() => {
-    fetchStatus()
+    if (userId) fetchStatus()
   }, [userId])
 
   async function fetchStatus() {
@@ -92,6 +92,31 @@ export function GmailIntegration({ userId }: GmailIntegrationProps) {
     } finally {
       setSavingLabel(false)
     }
+  }
+
+  // Sin sesión no hay dónde guardar la conexión: antes el botón mandaba al
+  // OAuth igualmente y el usuario acababa viendo un JSON de error en crudo.
+  if (!userId) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Mail className="h-5 w-5" />
+            Conexión con Gmail
+          </CardTitle>
+          <CardDescription className="text-base md:text-sm">
+            Las facturas que lleguen a tu Gmail se convierten en gastos, solas.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">
+            Para usar la automatización necesitas una cuenta: es donde se
+            guarda, de forma segura, la conexión con tu Gmail. Crea una cuenta
+            gratis o inicia sesión con el botón de arriba y vuelve aquí.
+          </p>
+        </CardContent>
+      </Card>
+    )
   }
 
   if (loading) {
