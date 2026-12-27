@@ -3,9 +3,11 @@ import { NextRequest, NextResponse } from 'next/server'
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID!
 const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI!
 
+// gmail.modify ya incluye leer mensajes y gestionar etiquetas: pedir además
+// gmail.readonly y gmail.labels era redundante, alargaba la pantalla de
+// consentimiento con tres permisos de Gmail y obligaría a justificar los
+// tres en la verificación de Google.
 const SCOPES = [
-  'https://www.googleapis.com/auth/gmail.readonly',
-  'https://www.googleapis.com/auth/gmail.labels',
   'https://www.googleapis.com/auth/gmail.modify',
   'https://www.googleapis.com/auth/userinfo.email',
 ].join(' ')
