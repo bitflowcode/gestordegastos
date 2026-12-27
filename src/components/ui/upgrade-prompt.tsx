@@ -104,7 +104,7 @@ export function UpgradePrompt({ expenseCount, onCreateAccount, onDismiss, isAuto
         </div>
         
         <p className="text-xs text-blue-600 text-center">
-          🔒 Gratis para siempre • Solo toma 30 segundos • Tus datos se migran automáticamente
+          🔒 Solo toma 30 segundos • Tus datos se migran automáticamente
         </p>
       </CardContent>
     </Card>
