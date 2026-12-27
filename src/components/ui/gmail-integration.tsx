@@ -113,7 +113,7 @@ export function GmailIntegration({ userId }: GmailIntegrationProps) {
             Conexión con Gmail
           </CardTitle>
           <CardDescription className="text-base md:text-sm">
-            Conecta tu cuenta de Gmail para importar automáticamente facturas y comprobantes de pago
+            Las facturas que lleguen a tu Gmail se convierten en gastos, solas.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -154,9 +154,44 @@ export function GmailIntegration({ userId }: GmailIntegrationProps) {
                 </div>
               )}
 
+              {/* Cómo funciona, en el orden en que ocurre. Es la pieza que
+                  faltaba: sin esto, nadie deducía que la etiqueta es el
+                  interruptor de todo. */}
+              <div className="rounded-lg border p-3 space-y-2 text-sm">
+                <p className="font-medium">Cómo funciona</p>
+                <ol className="list-decimal pl-4 space-y-1 text-muted-foreground">
+                  <li>
+                    En Gmail, ponle la etiqueta{" "}
+                    <span className="font-medium text-foreground">
+                      {status.labelName || "Facturas"}
+                    </span>{" "}
+                    a cualquier email que sea una factura o recibo (si la
+                    etiqueta no existe, créala en Gmail: Etiquetas → Crear nueva).
+                  </li>
+                  <li>
+                    Cada 15 minutos GastoGuru revisa esos emails, lee el
+                    contenido y los PDF adjuntos, y crea el gasto con su
+                    importe, fecha, comercio y categoría.
+                  </li>
+                  <li>
+                    El resultado queda anotado en el propio email con una
+                    etiqueta: <span className="text-foreground">GastoGuru/Procesado</span>{" "}
+                    (gasto creado), <span className="text-foreground">GastoGuru/Descartado</span>{" "}
+                    (no era una factura) o <span className="text-foreground">GastoGuru/Revisar</span>{" "}
+                    (no se pudo leer bien; quítale esa etiqueta para reintentarlo).
+                  </li>
+                </ol>
+                <p className="text-xs text-muted-foreground">
+                  Consejo: crea un filtro en Gmail (p. ej. «de: tu proveedor»)
+                  que aplique la etiqueta solo, y no tendrás que tocar nada
+                  nunca más. Cada email se procesa una única vez: no se
+                  duplican gastos aunque lo muevas o lo reenvíes.
+                </p>
+              </div>
+
               <div className="space-y-2">
                 <label className="text-sm font-medium">
-                  Etiqueta de Gmail a monitorizar
+                  Etiqueta que vigila GastoGuru
                 </label>
                 <div className="flex gap-2">
                   <Input
@@ -177,28 +212,31 @@ export function GmailIntegration({ userId }: GmailIntegrationProps) {
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Crea una etiqueta en Gmail y aplícala a los emails con facturas.
-                  GastoGuru solo procesará los emails con esta etiqueta.
+                  Solo se leen los emails con esta etiqueta; el resto de tu
+                  correo no se mira. Si la cambias aquí, etiqueta tus facturas
+                  con la nueva.
                 </p>
               </div>
 
               {status.lastProcessedAt && (
                 <p className="text-xs text-muted-foreground">
-                  Última revisión: {new Date(status.lastProcessedAt).toLocaleString("es-ES")}
+                  Última revisión: {new Date(status.lastProcessedAt).toLocaleString("es-ES")} —
+                  la próxima, en menos de 15 minutos.
                 </p>
               )}
             </>
           ) : (
             <div className="text-center py-4 space-y-4">
-              <div className="space-y-2">
+              <div className="space-y-2 text-left">
                 <p className="text-muted-foreground">
-                  Conecta tu cuenta de Gmail para que GastoGuru importe
-                  automáticamente tus facturas y comprobantes de pago.
+                  Etiqueta en Gmail los emails con facturas y GastoGuru hará el
+                  resto: cada 15 minutos los lee (incluidos los PDF adjuntos) y
+                  crea el gasto con su importe, fecha, comercio y categoría.
                 </p>
                 <ul className="text-sm text-muted-foreground space-y-1">
-                  <li>✓ Solo lee emails con la etiqueta que tú configures</li>
-                  <li>✓ Extrae datos de facturas con IA</li>
-                  <li>✓ Registra gastos automáticamente</li>
+                  <li>✓ Privado: solo lee los emails con la etiqueta que tú elijas (p. ej. «Facturas»), nada más de tu correo</li>
+                  <li>✓ Sin duplicados: cada factura se registra una sola vez</li>
+                  <li>✓ Marca cada email procesado para que veas qué hizo</li>
                   <li>✓ Puedes desconectar en cualquier momento</li>
                 </ul>
               </div>

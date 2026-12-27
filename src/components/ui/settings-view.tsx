@@ -18,8 +18,6 @@ import {
   AlertDialogTitle,
 } from "./alert-dialog"
 import { ThemeToggle } from "./theme-toggle"
-import { N8nIntegration } from "./n8n-integration"
-import { AutomationTemplates } from "./automation-templates"
 import { GmailIntegration } from "./gmail-integration"
 import { AutomaticReports } from "./automatic-reports"
 import { BatchProcessor } from "./batch-processor"
@@ -265,10 +263,12 @@ export function SettingsView({ categories, onAddCategory, onRemoveCategory, onEx
         </Card>
       </TabsContent>
 
+      {/* Solo la conexión de Gmail: aquí había además plantillas de n8n y un
+          bloque "Integración n8n" con una API key generada en el navegador
+          con un secreto falso. Eran del enfoque legacy (la automatización
+          real corre en el servidor) y hacían ininteligible la pantalla. */}
       <TabsContent value="automation" className="mt-6 space-y-6">
         <GmailIntegration userId={userId} />
-        <AutomationTemplates />
-        <N8nIntegration />
       </TabsContent>
 
       <TabsContent value="processing" className="mt-6">
