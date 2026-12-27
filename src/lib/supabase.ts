@@ -27,8 +27,13 @@ export const isSupabaseConfigured = (): boolean => !!hasSupabaseConfig
  * la fila NO se borra, para que conserve su external_id y la deduplicación la
  * omita en la siguiente importación. El hook la filtra al cargar, así que no
  * cuenta en totales, gráficos ni presupuesto.
+ *
+ * 'email' es un gasto creado por la automatización de facturas por email (el
+ * scheduler del servidor Hetzner, vía /api/webhooks/n8n). Requiere ampliar el
+ * CHECK en la base (sql/04_source_email.sql); hasta entonces el webhook cae a
+ * insertar sin source y la fila queda como 'manual'.
  */
-export type ExpenseSource = 'manual' | 'card_import' | 'card_import_excluded'
+export type ExpenseSource = 'manual' | 'card_import' | 'card_import_excluded' | 'email'
 
 // Tipos para TypeScript
 export type Database = {

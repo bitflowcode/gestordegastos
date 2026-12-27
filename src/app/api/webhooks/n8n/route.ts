@@ -19,7 +19,7 @@ const getSupabaseAdmin = () => {
   })
 }
 
-// Interfaz para los datos que enviará n8n
+// Interfaz para los datos que envía el scheduler del Hetzner (y antes n8n)
 interface N8nExpenseData {
   amount: number
   category?: string
@@ -29,6 +29,10 @@ interface N8nExpenseData {
   confidence?: number
   source?: string
   originalData?: any
+  // Identificador estable del origen (p. ej. "email-<id del mensaje de Gmail>").
+  // Con él, reprocesar el mismo email NO duplica el gasto: upsert contra el
+  // índice único (user_id, external_id) que ya usa el importador de extractos.
+  externalId?: string
   userId: string
   apiKey: string // Para autenticación
 }
@@ -66,37 +70,70 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Determinar categoría si no viene. Se resuelve contra las categorías que el
-    // usuario tiene de verdad: la tabla que había aquí asignaba 'Hogar', que no
-    // existe en la aplicación, y como `category` es texto libre sin clave ajena,
-    // esos gastos quedaban fuera de todos los filtros y de la leyenda del
-    // gráfico. El cliente admin ya está resuelto arriba y se reutiliza.
+    // Categoría: SIEMPRE validada contra las categorías reales del usuario,
+    // también cuando viene en la petición. El prompt de la automatización
+    // ofrece categorías genéricas ('Hosting', 'Publicidad'…) que el usuario
+    // puede no tener, y como `category` es texto libre sin clave ajena, una
+    // desconocida dejaría el gasto fuera de todos los filtros y de la leyenda
+    // del gráfico (mismo defecto que ya se corrigió con la antigua tabla fija).
+    const categoriasUsuario = await categoriasDelUsuario(supabaseAdmin, data.userId)
     const category =
-      data.category ||
-      await sugerirCategoriaDelUsuario(supabaseAdmin, data)
+      (data.category && categoriasUsuario.includes(data.category))
+        ? data.category
+        : sugerirCategoria(
+            `${data.category || ''} ${data.merchant || ''} ${data.note || ''}`,
+            categoriasUsuario
+          ) ?? 'Otros'
 
     // Crear el gasto en Supabase
-    const newExpense = {
+    const newExpense: Record<string, unknown> = {
       user_id: data.userId,
       amount: data.amount,
       category: category,
       date: expenseDate,
       note: buildNote(data),
-      is_recurring: false
+      is_recurring: false,
+      merchant: data.merchant || null,
     }
+    if (data.externalId) newExpense.external_id = data.externalId
 
-    const { data: insertedExpense, error } = await supabaseAdmin
-      .from('user_expenses')
-      .insert(newExpense)
-      .select()
-      .single()
+    // 'email' exige el CHECK ampliado (sql/04_source_email.sql). Si la base
+    // aún no lo tiene, el primer intento falla con 23514 y se reintenta sin
+    // source: el gasto entra igualmente (como 'manual') en vez de perderse.
+    const insertar = (fila: Record<string, unknown>) =>
+      data.externalId
+        ? // Upsert anti-duplicados: reprocesar el mismo email no crea otra
+          // fila. ignoreDuplicates SIEMPRE (nunca DO UPDATE: no se pisa lo
+          // que el usuario haya editado). Sin fila devuelta = ya existía.
+          supabaseAdmin
+            .from('user_expenses')
+            .upsert(fila, { onConflict: 'user_id,external_id', ignoreDuplicates: true })
+            .select()
+            .maybeSingle()
+        : supabaseAdmin.from('user_expenses').insert(fila).select().single()
+
+    let { data: insertedExpense, error } = await insertar({ ...newExpense, source: 'email' })
+    if (error && error.code === '23514') {
+      ;({ data: insertedExpense, error } = await insertar(newExpense))
+    }
 
     if (error) {
       console.error('Database error:', error)
       return NextResponse.json(
-        { error: 'Failed to create expense' }, 
+        { error: 'Failed to create expense' },
         { status: 500 }
       )
+    }
+
+    if (!insertedExpense) {
+      // Upsert ignorado: este externalId ya estaba registrado. Para el
+      // scheduler es un éxito (debe etiquetar el email como procesado y no
+      // volver a intentarlo), no un error.
+      return NextResponse.json({
+        success: true,
+        duplicated: true,
+        message: 'Expense already registered (same externalId); nothing inserted'
+      })
     }
 
     // Respuesta exitosa con datos del gasto creado
@@ -128,23 +165,22 @@ function generateApiKey(userId: string): string {
 }
 
 /**
- * Categoría sugerida para un gasto que llega por webhook, resuelta contra las
- * categorías del usuario. Si no se pueden leer, 'Otros': es preferible una
- * categoría visible y corregible a bloquear una automatización.
+ * Categorías reales del usuario. Si no se pueden leer, lista vacía y la
+ * resolución cae a 'Otros': es preferible una categoría visible y corregible
+ * a bloquear una automatización.
  */
-async function sugerirCategoriaDelUsuario(
+async function categoriasDelUsuario(
   supabaseAdmin: SupabaseClient,
-  data: N8nExpenseData
-): Promise<string> {
+  userId: string
+): Promise<string[]> {
   const { data: filas, error } = await supabaseAdmin
     .from('user_categories')
     .select('name')
-    .eq('user_id', data.userId)
+    .eq('user_id', userId)
 
   if (error) console.error('Error leyendo las categorías del usuario:', error)
 
-  const categorias = (filas || []).map((c: { name: string }) => c.name)
-  return sugerirCategoria(`${data.merchant || ''} ${data.note || ''}`, categorias) ?? 'Otros'
+  return (filas || []).map((c: { name: string }) => c.name)
 }
 
 // Función para construir nota descriptiva
