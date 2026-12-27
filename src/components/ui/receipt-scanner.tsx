@@ -14,6 +14,8 @@ interface ReceiptScannerProps {
   categories: string[]
   onSubmit: (values: any) => void
   onClose: () => void
+  /** Texto del botón de la pantalla de revisión (ese botón guarda el gasto). */
+  submitLabel?: string
 }
 
 interface ScannedData {
@@ -27,7 +29,7 @@ interface ScannedData {
   imageDataUrl?: string
 }
 
-export function ReceiptScanner({ categories, onSubmit, onClose }: ReceiptScannerProps) {
+export function ReceiptScanner({ categories, onSubmit, onClose, submitLabel }: ReceiptScannerProps) {
   const [currentStep, setCurrentStep] = useState<"capture" | "processing" | "review">("capture")
   const [scannedData, setScannedData] = useState<ScannedData | null>(null)
   const [showRawText, setShowRawText] = useState(false)
@@ -179,7 +181,8 @@ export function ReceiptScanner({ categories, onSubmit, onClose }: ReceiptScanner
             <CardHeader>
               <CardTitle>Verificar y Corregir Datos</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Revisa los datos extraídos y corrígelos si es necesario
+                Revisa los datos extraídos y corrígelos si hace falta.
+                Al tocar «{submitLabel ?? "Agregar Gasto"}», el gasto queda guardado.
               </p>
             </CardHeader>
             <CardContent>
@@ -187,6 +190,7 @@ export function ReceiptScanner({ categories, onSubmit, onClose }: ReceiptScanner
                 onSubmit={handleFormSubmit}
                 categories={categories}
                 initialValues={initialValues}
+                submitLabel={submitLabel ?? "Agregar Gasto"}
               />
             </CardContent>
           </Card>

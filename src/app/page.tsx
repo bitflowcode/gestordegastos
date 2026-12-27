@@ -22,6 +22,16 @@ import { useRecurringExpenses } from "@/hooks/use-recurring-expenses"
 import { RecurringExpenseForm } from "@/components/ui/recurring-expense-form"
 import { UpgradePrompt } from "@/components/ui/upgrade-prompt"
 import { AuthModal } from "@/components/ui/auth-modal"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import type { Expense } from "@/hooks/use-expenses-hybrid"
 import type { RecurringExpense } from "@/hooks/use-recurring-expenses"
 
@@ -78,6 +88,20 @@ export default function ExpenseTrackerApp() {
   const currentMonth = formatDateToString(new Date()).slice(0, 7)
   const [selectedMonth, setSelectedMonth] = useState(currentMonth)
   const [activeTab, setActiveTab] = useState("dashboard")
+
+  // Aviso de gasto sin guardar: si el formulario de Agregar Gasto tiene
+  // cambios y se intenta ir a otra pestaña, se pregunta antes de descartar.
+  // El guardado normal navega con setActiveTab directamente y no pasa por aquí.
+  const [addFormDirty, setAddFormDirty] = useState(false)
+  const [pendingTab, setPendingTab] = useState<string | null>(null)
+
+  const handleTabChange = (tab: string) => {
+    if (activeTab === "add-expense" && tab !== "add-expense" && addFormDirty) {
+      setPendingTab(tab)
+      return
+    }
+    setActiveTab(tab)
+  }
 
   // Meses navegables: todos los que tienen gastos, estén cargados o no, más el
   // mes en curso. Antes solo se listaban los cargados, y eso encerraba al
@@ -270,7 +294,7 @@ export default function ExpenseTrackerApp() {
           />
         )}
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
           {/* En móvil las cinco etiquetas no caben y se solapan: ahí navega
               la barra inferior (BottomNav) y esta lista se oculta. */}
           <TabsList className="hidden sm:grid w-full grid-cols-5 mb-4">
@@ -455,6 +479,7 @@ export default function ExpenseTrackerApp() {
               categories={categories}
               addCategory={addCategory}
               cards={knownCards}
+              onDirtyChange={setAddFormDirty}
             />
           </TabsContent>
 
@@ -543,7 +568,34 @@ export default function ExpenseTrackerApp() {
           </TabsContent>
         </Tabs>
 
-        <BottomNav activeTab={activeTab} onChange={setActiveTab} />
+        <BottomNav activeTab={activeTab} onChange={handleTabChange} />
+
+        {/* Aviso al salir de Agregar Gasto con cambios sin guardar */}
+        <AlertDialog open={pendingTab !== null} onOpenChange={(open) => { if (!open) setPendingTab(null) }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Tienes un gasto sin guardar</AlertDialogTitle>
+              <AlertDialogDescription className="text-base md:text-sm">
+                Si sales ahora, se perderá lo que has rellenado en el formulario.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setPendingTab(null)}>
+                Seguir con el gasto
+              </AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-red-600 hover:bg-red-700"
+                onClick={() => {
+                  if (pendingTab) setActiveTab(pendingTab)
+                  setAddFormDirty(false)
+                  setPendingTab(null)
+                }}
+              >
+                Salir sin guardar
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Auth Modal */}
         <AuthModal

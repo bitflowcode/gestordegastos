@@ -52,9 +52,16 @@ export interface ExpenseFormProps {
    * y desvíe el presupuesto. Sin tarjetas, el campo no se muestra.
    */
   cards?: string[]
+  /** Texto del botón de envío; si no se pasa, depende de initialValues. */
+  submitLabel?: string
+  /**
+   * Notifica si el formulario tiene cambios sin guardar, para que la pantalla
+   * contenedora pueda avisar antes de salir. Se resetea a false al desmontar.
+   */
+  onDirtyChange?: (dirty: boolean) => void
 }
 
-export function ExpenseForm({ onSubmit, categories, initialValues, addCategory, cards }: ExpenseFormProps) {
+export function ExpenseForm({ onSubmit, categories, initialValues, addCategory, cards, submitLabel, onDirtyChange }: ExpenseFormProps) {
   const [showScanner, setShowScanner] = useState(false)
   const [addingCategory, setAddingCategory] = useState(false)
   const [newCategory, setNewCategory] = useState("")
@@ -91,17 +98,22 @@ export function ExpenseForm({ onSubmit, categories, initialValues, addCategory, 
     }
   }, [])
 
+  // El formulario de revisión del escáner ya valida y el usuario ya corrigió
+  // ahí lo que quiso: su botón guarda el gasto directamente. Antes solo
+  // rellenaba este formulario y hacía falta un segundo botón que nadie
+  // esperaba; si cambiabas de pantalla, el gasto escaneado se perdía.
   const handleScannerSubmit = (scannedValues: any) => {
-    // Actualizar el formulario con los datos escaneados
-    form.setValue("amount", scannedValues.amount?.toString() || "")
-    form.setValue("category", scannedValues.category || "")
-    form.setValue("date", scannedValues.date || new Date())
-    form.setValue("note", scannedValues.note || "")
-    
-    // Cerrar el escáner - NO llamar a onSubmit aquí
-    // El usuario debe confirmar los datos en el formulario
     setShowScanner(false)
+    onSubmit(scannedValues)
   }
+
+  const isDirty = form.formState.isDirty
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+  useEffect(() => {
+    return () => onDirtyChange?.(false)
+  }, [onDirtyChange])
 
   if (showScanner) {
     return (
@@ -109,6 +121,7 @@ export function ExpenseForm({ onSubmit, categories, initialValues, addCategory, 
         categories={categories}
         onSubmit={handleScannerSubmit}
         onClose={() => setShowScanner(false)}
+        submitLabel={submitLabel ?? (initialValues ? "Guardar Cambios" : "Agregar Gasto")}
       />
     )
   }
@@ -371,7 +384,7 @@ export function ExpenseForm({ onSubmit, categories, initialValues, addCategory, 
         />
 
         <Button type="submit" className="w-full">
-          {initialValues ? "Guardar Cambios" : "Agregar Gasto"}
+          {submitLabel ?? (initialValues ? "Guardar Cambios" : "Agregar Gasto")}
         </Button>
       </form>
     </Form>
