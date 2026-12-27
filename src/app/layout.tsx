@@ -54,7 +54,10 @@ export default function RootLayout({
   return (
     <html lang="es">
       <head>
-        <meta name="theme-color" content="#2563eb" />
+        {/* OJO: nada de <meta name="theme-color"> a mano aquí. El color de las
+            barras de Android sale del export `viewport` de arriba; una meta
+            fija adicional (hubo una azul #2563eb) gana en Android y pinta la
+            franja azul sobre la barra de estado, instalada o en pestaña. */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="GastoGuru" />
